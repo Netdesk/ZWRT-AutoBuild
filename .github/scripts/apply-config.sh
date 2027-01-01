@@ -102,6 +102,7 @@ CONFIG_TARGET_zte_zx279133=y
 CONFIG_TARGET_DEVICE_zte_zx279133_DEVICE_${DEVICE}=y
 CONFIG_DEVEL=y
 CONFIG_CCACHE=y
+# CONFIG_RUBY_ENABLE_YJIT is not set
 EOF
 (cd "$SRC" && make defconfig)
 
@@ -142,9 +143,21 @@ PY
 
 (cd "$SRC" && make defconfig)
 
+# 关闭 Ruby YJIT：feeds/packages/lang/ruby 的 PKG_BUILD_DEPENDS 为
+# "ruby/host RUBY_ENABLE_YJIT:rust/host"，aarch64 上该符号默认 y，会把
+# rust/host 拉入编译；而 rust 1.96.0 的 x.py 会下载已失效的 CI LLVM
+# (rust-dev-1.96.0-...tar.xz 返回 404)，导致 package/feeds/packages/rust
+# [host] 编译失败、整个 world 以 Error 2 终止。YJIT 只是 Ruby 的 JIT 优化，
+# 关闭不影响功能。这里在最后一次 defconfig 之后覆写，避免被 default y 恢复。
+config_set "$CFG" "CONFIG_RUBY_ENABLE_YJIT" "# CONFIG_RUBY_ENABLE_YJIT is not set"
+
 # ---------------------------------------------------------------------------
 # 3. 编译前逐项校验，缺一个立即失败
 # ---------------------------------------------------------------------------
+if grep -qx 'CONFIG_RUBY_ENABLE_YJIT=y' "$CFG"; then
+  die "Ruby YJIT 被重新启用，会将 rust/host 拉入编译并触发 CI LLVM 下载 404，终止构建"
+fi
+
 missing=()
 for p in "${active[@]}"; do
   grep -qx "CONFIG_PACKAGE_${p}=y" "$CFG" || missing+=("$p")
