@@ -23,6 +23,8 @@
 编译前会校验 `targets.conf` 固定排序、上游设备定义存在、必需插件全部生效以及强制关闭项未被重新启用；任一失败立即终止。
 
 > 相对原 `Netdesk/ZWRT-AutoBuild-full`：本文件夹已修正工作流调用脚本的路径（`.github/scripts/*.sh`，改为 `bash` 调用并赋予执行权限），原仓库中 `./scripts/*.sh` 与实际目录不符会导致 Actions 直接失败。
+>
+> MaoFan / iStore / 指定网关等 9 个包不在 `fxfall/ZWRT` 源码及 feeds 中，已通过 `packages.extra.conf` 接入对应外部仓库并固定提交：`huladabang/luci-theme-maofan`（MaoFan 4 包）、`istoreos/istore`（iStore 4 包）、`redfrog999/openwrt-packages`（`luci-app-device-gateway`），由 `prepare-source.sh` 在编译前注入 `package/extra/`，因此 full 版共 39 项必需插件。
 
 > **严禁混刷**：F7005MV3（移动，vid=5，16M kernel @0x700000 + 233M UBI @0x1700000）与 F7005TV3（电信，216M UBI）分区布局不同，固件不可互换。F7005MV3 首次刷机请按上游 `docs/flashing/ttl-flash-f7005mv3.md` 通过 TTL/TFTP 内存启动并修改 U-Boot 环境变量。
 
@@ -35,7 +37,7 @@
 | ZTE ZXHN G7615（电信/联通） | ZX279132 | `zte_g7615-261230-1650` | 26 / 19 |
 | ZTE ZXHN G7615V2（电信/联通 FTTR 主网关，电信版已实机验证） | ZX279133 | `zte_g7615v2-261230-1650` | 26 / 19 |
 | ZTE ZXHN F7005TV3（电信 10G-EPON 光猫） | ZX279133 | `zte_f7005tv3-261230-1650` | 25 / 19 |
-| ZTE ZXHN F7005MV3（移动，HW V3.0，vid=5，🟢 上游已验证） | ZX279133 | 待编译 | 39 / 33（当前配置） |
+| ZTE ZXHN F7005MV3（移动，HW V3.0，vid=5，🟢 上游已验证） | ZX279133 | 待编译 | 39 / 33 |
 
 每机型的 10 个资产为：`*-squashfs-sysupgrade-full.bin`、`*-initramfs-full.itb`、`*-squashfs-sysupgrade-lite.bin`、`*-initramfs-lite.itb`、`SHA256SUMS-full.txt`、`SHA256SUMS-lite.txt`、`packages-<机型>-full.txt`、`packages-<机型>-lite.txt`、`build-info-<机型>-full.txt`、`build-info-<机型>-lite.txt`。
 
