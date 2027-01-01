@@ -26,6 +26,8 @@
 >
 > MaoFan / iStore / 指定网关等 9 个包不在 `fxfall/ZWRT` 源码及 feeds 中，已通过 `packages.extra.conf` 接入对应外部仓库并固定提交：`huladabang/luci-theme-maofan`（MaoFan 4 包）、`istoreos/istore`（iStore 4 包）、`redfrog999/openwrt-packages`（`luci-app-device-gateway`），由 `prepare-source.sh` 在编译前注入 `package/extra/`，因此 full 版共 40 项必需插件。另在 `plugins.conf` 中显式启用 `xz-utils`，以满足 `tar` / `luci-app-store` 的 `PACKAGE_TAR_XZ → xz-utils` 依赖条件。
 >
+> Design 主题改用 `Netdesk/luci-theme-design`（OpenWrt/LuCI 25.12 适配修正版，`PKG_VERSION 7.3-r20270101`，`ref=main` 跟随最新），同样经 `packages.extra.conf` 注入 `package/extra/`。由于上游 `fxfall/ZWRT` 自带 `package/fxfall/luci-theme-design`（7.2-r20261226），`prepare-source.sh` 在注入前会移除该上游目录，避免 `tmp/.packageinfo` 出现重复包名。
+>
 > `apply-config.sh` 显式关闭 `CONFIG_RUBY_ENABLE_YJIT`：aarch64 上该符号默认 `y`，`feeds/packages/lang/ruby` 的 `PKG_BUILD_DEPENDS:=ruby/host RUBY_ENABLE_YJIT:rust/host` 会把 `rust/host` 拉入编译，而 rust 1.96.0 的 `x.py` 下载的 CI LLVM（`rust-dev-1.96.0-x86_64-unknown-linux-gnu.tar.xz`）已失效返回 404，会导致 `package/feeds/packages/rust [host]` 编译失败。YJIT 仅为 Ruby 的 JIT 优化，关闭不影响功能。
 
 > **严禁混刷**：F7005MV3（移动，vid=5，16M kernel @0x700000 + 233M UBI @0x1700000）与 F7005TV3（电信，216M UBI）分区布局不同，固件不可互换。F7005MV3 首次刷机请按上游 `docs/flashing/ttl-flash-f7005mv3.md` 通过 TTL/TFTP 内存启动并修改 U-Boot 环境变量。
