@@ -4,7 +4,7 @@
 
 ## 手动编译（单库双机型）
 
-仓库只有一个工作流 `.github/workflows/build-firmware-F7005TV3.yml`（文件名沿用历史，便于覆盖推送）。在 GitHub 页面进入 **Actions → Build ZWRT Firmware (F7005TV3 / F7005MV3) → Run workflow**：
+仓库只有一个工作流 `.github/workflows/build-firmware.yml`。在 GitHub 页面进入 **Actions → Build ZWRT Firmware (F7005TV3 / F7005MV3) → Run workflow**：
 
 | 输入项 | 说明 |
 |---|---|
@@ -20,11 +20,13 @@
 | `zte_f7005tv3` / `zte_g7615` / `zte_g7615v2` | `780d98e20c50f27b3e0e79171797d2314e2309d0` | 历史 `next` 分支末次提交，保持已发布产物基准一致 |
 | `zte_f7005mv3` | `c30d78536dc16669bb247e85bb5248e023d63c21` | `master` HEAD，`target/linux/zte/image/pon-onus.mk` 含 `define Device/zte_f7005mv3` 与 DTS |
 
-编译前会校验 `targets.conf` 固定排序、上游设备定义存在、必需插件全部生效以及强制关闭项未被重新启用；任一失败立即终止。
+编译前会校验 `targets.conf` 固定排序、上游设备定义存在、必需插件全部生效以及强制关闭项未被重新启用；任一失败立即终止。构建流程已按参考库加固：释放 Runner 磁盘空间、安装完整 OpenWrt 构建依赖、`CONFIG_CCACHE=y` 并缓存 `$(TOPDIR)/.ccache` 与 `dl/`、先 `make download` 预下载、编译失败时打印日志尾部并 `make -j1 V=s` 串行重试。
 
 > 相对原 `Netdesk/ZWRT-AutoBuild-full`：本文件夹已修正工作流调用脚本的路径（`.github/scripts/*.sh`，改为 `bash` 调用并赋予执行权限），原仓库中 `./scripts/*.sh` 与实际目录不符会导致 Actions 直接失败。
 >
-> MaoFan / iStore / 指定网关等 9 个包不在 `fxfall/ZWRT` 源码及 feeds 中，已通过 `packages.extra.conf` 接入对应外部仓库并固定提交：`huladabang/luci-theme-maofan`（MaoFan 4 包）、`istoreos/istore`（iStore 4 包）、`redfrog999/openwrt-packages`（`luci-app-device-gateway`），由 `prepare-source.sh` 在编译前注入 `package/extra/`，因此 full 版共 39 项必需插件。
+> MaoFan / iStore / 指定网关等 9 个包不在 `fxfall/ZWRT` 源码及 feeds 中，已通过 `packages.extra.conf` 接入对应外部仓库并固定提交：`huladabang/luci-theme-maofan`（MaoFan 4 包）、`istoreos/istore`（iStore 4 包）、`redfrog999/openwrt-packages`（`luci-app-device-gateway`），由 `prepare-source.sh` 在编译前注入 `package/extra/`，因此 full 版共 40 项必需插件。另在 `plugins.conf` 中显式启用 `xz-utils`，以满足 `tar` / `luci-app-store` 的 `PACKAGE_TAR_XZ → xz-utils` 依赖条件。
+>
+> `apply-config.sh` 显式关闭 `CONFIG_RUBY_ENABLE_YJIT`：aarch64 上该符号默认 `y`，`feeds/packages/lang/ruby` 的 `PKG_BUILD_DEPENDS:=ruby/host RUBY_ENABLE_YJIT:rust/host` 会把 `rust/host` 拉入编译，而 rust 1.96.0 的 `x.py` 下载的 CI LLVM（`rust-dev-1.96.0-x86_64-unknown-linux-gnu.tar.xz`）已失效返回 404，会导致 `package/feeds/packages/rust [host]` 编译失败。YJIT 仅为 Ruby 的 JIT 优化，关闭不影响功能。
 
 > **严禁混刷**：F7005MV3（移动，vid=5，16M kernel @0x700000 + 233M UBI @0x1700000）与 F7005TV3（电信，216M UBI）分区布局不同，固件不可互换。F7005MV3 首次刷机请按上游 `docs/flashing/ttl-flash-f7005mv3.md` 通过 TTL/TFTP 内存启动并修改 U-Boot 环境变量。
 
@@ -37,7 +39,7 @@
 | ZTE ZXHN G7615（电信/联通） | ZX279132 | `zte_g7615-261230-1650` | 26 / 19 |
 | ZTE ZXHN G7615V2（电信/联通 FTTR 主网关，电信版已实机验证） | ZX279133 | `zte_g7615v2-261230-1650` | 26 / 19 |
 | ZTE ZXHN F7005TV3（电信 10G-EPON 光猫） | ZX279133 | `zte_f7005tv3-261230-1650` | 25 / 19 |
-| ZTE ZXHN F7005MV3（移动，HW V3.0，vid=5，🟢 上游已验证） | ZX279133 | 待编译 | 39 / 33 |
+| ZTE ZXHN F7005MV3（移动，HW V3.0，vid=5，🟢 上游已验证） | ZX279133 | 待编译 | 40 / 34 |
 
 每机型的 10 个资产为：`*-squashfs-sysupgrade-full.bin`、`*-initramfs-full.itb`、`*-squashfs-sysupgrade-lite.bin`、`*-initramfs-lite.itb`、`SHA256SUMS-full.txt`、`SHA256SUMS-lite.txt`、`packages-<机型>-full.txt`、`packages-<机型>-lite.txt`、`build-info-<机型>-full.txt`、`build-info-<机型>-lite.txt`。
 
@@ -79,7 +81,7 @@
 
 ```
 ZWRT-AutoBuild-full/
-├── .github/workflows/build-firmware-F7005TV3.yml  # 单工作流：手动选择机型 × 变体
+├── .github/workflows/build-firmware.yml           # 单工作流：手动选择机型 × 变体
 ├── .github/scripts/                       # 源码准备 / 配置校验 / 产物打包公共脚本
 ├── targets.conf                           # 机型矩阵（唯一数据源）
 ├── plugins.conf                           # full 通用插件清单
