@@ -89,17 +89,23 @@ sha256_of() {
   fi
 }
 
-# 按 ref（分支名或 40 位提交 SHA）克隆仓库到 dest
+# 按 ref（分支名或 40 位提交 SHA）克隆仓库到 dest，网络抖动时最多重试 3 次
 clone_ref() {
-  local url="$1" ref="$2" dest="$3"
-  rm -rf "$dest"
+  local url="$1" ref="$2" dest="$3" attempt
   mkdir -p "$(dirname "$dest")"
-  if [[ "$ref" =~ ^[0-9a-f]{40}$ ]]; then
-    git init -q "$dest"
-    git -C "$dest" remote add origin "$url"
-    git -C "$dest" fetch -q --depth 1 origin "$ref" || die "拉取 $url @ $ref 失败"
-    git -C "$dest" checkout -q FETCH_HEAD
-  else
-    git clone -q --depth 1 --branch "$ref" "$url" "$dest" || die "拉取 $url @ $ref 失败"
-  fi
+  for attempt in 1 2 3; do
+    rm -rf "$dest"
+    if [[ "$ref" =~ ^[0-9a-f]{40}$ ]]; then
+      git init -q "$dest"
+      git -C "$dest" remote add origin "$url"
+      if git -C "$dest" fetch -q --depth 1 origin "$ref" && git -C "$dest" checkout -q FETCH_HEAD; then
+        return 0
+      fi
+    elif git clone -q --depth 1 --branch "$ref" "$url" "$dest"; then
+      return 0
+    fi
+    warn "拉取 $url @ $ref 失败（第 $attempt 次），重试..."
+    sleep 2
+  done
+  die "拉取 $url @ $ref 失败"
 }
