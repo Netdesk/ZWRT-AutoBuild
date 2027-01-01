@@ -38,6 +38,9 @@ mkdir -p "$ARTIFACTS_DIR"
 ARTIFACTS_DIR="$(cd "$ARTIFACTS_DIR" && pwd)"
 IMG_DIR="${IMG_DIR:-$SRC/bin/targets/zte/zx279133}"
 [ -d "$IMG_DIR" ] || die "固件输出目录不存在: $IMG_DIR"
+# 诊断：把产物目录原样打印出来，避免出现「预期 1 个实际 0 个」却看不到文件名的盲区
+log "固件输出目录内容: $IMG_DIR"
+ls -lh "$IMG_DIR" || true
 
 # shellcheck disable=SC1090
 source "$META_FILE"
@@ -48,15 +51,24 @@ done
 [ "$VARIANT" = "$ARG_VARIANT" ] || die "元信息 VARIANT 与参数不符: $VARIANT != $ARG_VARIANT"
 
 shopt -s nullglob
+# 上游 zte/zx279133 的 DEVICE_IMG_NAME = $(DEVICE_IMG_PREFIX)-$(fs)-$(image)，
+# 多数设备产出 *-squashfs-sysupgrade.bin；部分板级定义用 IMAGES := sysupgrade.bin
+# 且 fs 段被省略，产出 *-sysupgrade.bin。两种都兼容。
 sysimages=( "$IMG_DIR"/*-squashfs-sysupgrade.bin )
+if [ "${#sysimages[@]}" -eq 0 ]; then
+  sysimages=( "$IMG_DIR"/*-sysupgrade.bin )
+fi
 initrdfs=( "$IMG_DIR"/*-initramfs.itb )
 if [ "${#initrdfs[@]}" -eq 0 ]; then
   initrdfs=( "$IMG_DIR"/*-initramfs-kernel.bin )
 fi
+if [ "${#initrdfs[@]}" -eq 0 ]; then
+  initrdfs=( "$IMG_DIR"/*-initramfs.bin )
+fi
 shopt -u nullglob
 
-[ "${#sysimages[@]}" -eq 1 ] || die "预期 1 个 squashfs-sysupgrade.bin，实际 ${#sysimages[@]} 个: ${sysimages[*]}"
-[ "${#initrdfs[@]}" -eq 1 ] || die "预期 1 个 initramfs.itb，实际 ${#initrdfs[@]} 个: ${initrdfs[*]}"
+[ "${#sysimages[@]}" -eq 1 ] || die "预期 1 个 *-squashfs-sysupgrade.bin / *-sysupgrade.bin，实际 ${#sysimages[@]} 个: ${sysimages[*]-}；目录内容: $(ls -1 "$IMG_DIR" | tr '\n' ' ')"
+[ "${#initrdfs[@]}" -eq 1 ] || die "预期 1 个 *-initramfs.itb / *-initramfs-kernel.bin，实际 ${#initrdfs[@]} 个: ${initrdfs[*]-}；目录内容: $(ls -1 "$IMG_DIR" | tr '\n' ' ')"
 
 sys_base="$(basename "${sysimages[0]}" .bin)"
 init_base="$(basename "${initrdfs[0]}")"

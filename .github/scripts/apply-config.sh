@@ -96,10 +96,15 @@ log "配置目标: device=$DEVICE variant=$VARIANT 必需插件=${#active[@]} �
 # ---------------------------------------------------------------------------
 # 1. 首次 defconfig，生成板级默认配置
 # ---------------------------------------------------------------------------
+# 上游 tmp/.config-target.in 里的设备选择符号是
+# CONFIG_TARGET_<board>_<subtarget>_DEVICE_<device>（例如
+# CONFIG_TARGET_zte_zx279133_DEVICE_zte_f7005mv3），注意不是
+# CONFIG_TARGET_DEVICE_*：写错会被 defconfig 静默忽略，回落到 choice 的默认
+# 机型 zte_zxslc-sr1010，最终编译出错误机型甚至没有 sysupgrade 镜像。
 cat > "$CFG" <<EOF
 CONFIG_TARGET_zte=y
 CONFIG_TARGET_zte_zx279133=y
-CONFIG_TARGET_DEVICE_zte_zx279133_DEVICE_${DEVICE}=y
+CONFIG_TARGET_zte_zx279133_DEVICE_${DEVICE}=y
 CONFIG_DEVEL=y
 CONFIG_CCACHE=y
 # CONFIG_RUBY_ENABLE_YJIT is not set
@@ -151,12 +156,30 @@ PY
 # 关闭不影响功能。这里在最后一次 defconfig 之后覆写，避免被 default y 恢复。
 config_set "$CFG" "CONFIG_RUBY_ENABLE_YJIT" "# CONFIG_RUBY_ENABLE_YJIT is not set"
 
+# 锁定目标机型：上游把设备选择做成 choice，defconfig 有可能保留默认机型
+# zte_zxslc-sr1010。最后一次 defconfig 之后覆写，确保只生成目标机型的镜像
+# （sr1010 缺 SR1010_UBOOT_BIN/HEADER_BIN 时 IMAGES 为空，不产出 sysupgrade）。
+dev_sym="CONFIG_TARGET_zte_zx279133_DEVICE_${DEVICE}"
+config_set "$CFG" "$dev_sym" "${dev_sym}=y"
+awk -v keep="$dev_sym" '
+  /^CONFIG_TARGET_zte_zx279133_DEVICE_.*=y$/ && $0 !~ ("^" keep "=") {
+    sub(/=y$/, "")
+    print "# " $0 " is not set"
+    next
+  }
+  { print }
+' "$CFG" > "${CFG}.tmp.$$" && mv "${CFG}.tmp.$$" "$CFG"
+
 # ---------------------------------------------------------------------------
 # 3. 编译前逐项校验，缺一个立即失败
 # ---------------------------------------------------------------------------
 if grep -qx 'CONFIG_RUBY_ENABLE_YJIT=y' "$CFG"; then
   die "Ruby YJIT 被重新启用，会将 rust/host 拉入编译并触发 CI LLVM 下载 404，终止构建"
 fi
+grep -qx "${dev_sym}=y" "$CFG" \
+  || die "目标机型未被选中: ${dev_sym}（检查机型名与上游 tmp/.config-target.in 是否匹配）"
+other_devs="$(grep -E '^CONFIG_TARGET_zte_zx279133_DEVICE_.*=y$' "$CFG" | grep -v "^${dev_sym}=y$" || true)"
+[ -z "$other_devs" ] || die "存在多个被选中机型，会产出多份镜像: $other_devs"
 
 missing=()
 for p in "${active[@]}"; do

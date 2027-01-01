@@ -100,6 +100,13 @@ while IFS= read -r line; do
   log "拉取外部包: $pkg_id ($ref)"
   clone_ref "$url" "$ref" "$EXTRA_TMP/$pkg_id"
 
+  # 外部包若与上游 package/fxfall 下的自定义包同名（如 luci-theme-design），
+  # 必须移除上游目录，否则 tmp/.packageinfo 会出现重复包名，构建元数据混乱。
+  if [ -d "$SRC/package/fxfall/$pkg_id" ]; then
+    log "移除上游同名包: package/fxfall/$pkg_id"
+    rm -rf "$SRC/package/fxfall/$pkg_id"
+  fi
+
   if [ "$pkg_id" = "luci-theme-lusion" ]; then
     LUSION_SHA="$(git -C "$EXTRA_TMP/$pkg_id" rev-parse HEAD)"
     LUSION_AVAILABLE="true"
