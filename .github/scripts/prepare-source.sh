@@ -134,9 +134,19 @@ rm -rf "$EXTRA_TMP"
 # ---------------------------------------------------------------------------
 # 4. 注入本地包与 files/
 # ---------------------------------------------------------------------------
-[ -f "$CONFIG_DIR/packages/adguardhome/Makefile" ] || die "缺少本地包 packages/adguardhome"
-rm -rf "$SRC/package/extra/adguardhome"
-cp -a "$CONFIG_DIR/packages/adguardhome" "$SRC/package/extra/adguardhome"
+# 逐目录注入 packages/ 下的本地包（目录名即包目录名）：
+#   adguardhome            —— 官方预编译二进制 + init 脚本
+#   rtp2httpd / luci-app-rtp2httpd —— 上游 openwrt-support 的 Makefile.versioned
+#                              （固定发布版本 + PKG_HASH，避免其 Makefile 依赖 git
+#                               仓库 `../..` 取版本导致构建目录错乱）
+for pkg_src in "$CONFIG_DIR"/packages/*/; do
+  pkg_name="$(basename "${pkg_src%/}")"
+  [ -f "${pkg_src%/}/Makefile" ] || continue
+  rm -rf "$SRC/package/extra/$pkg_name"
+  cp -a "${pkg_src%/}" "$SRC/package/extra/$pkg_name"
+  log "注入本地包: $pkg_name"
+done
+[ -f "$SRC/package/extra/adguardhome/Makefile" ] || die "缺少本地包 packages/adguardhome"
 
 mkdir -p "$SRC/files"
 cp -a "$CONFIG_DIR/files/." "$SRC/files/"
