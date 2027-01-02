@@ -24,9 +24,11 @@
 
 > 相对原 `Netdesk/ZWRT-AutoBuild-full`：本文件夹已修正工作流调用脚本的路径（`.github/scripts/*.sh`，改为 `bash` 调用并赋予执行权限），原仓库中 `./scripts/*.sh` 与实际目录不符会导致 Actions 直接失败。
 >
-> MaoFan / iStore / 指定网关等 9 个包不在 `fxfall/ZWRT` 源码及 feeds 中，已通过 `packages.extra.conf` 接入对应外部仓库并固定提交：`huladabang/luci-theme-maofan`（MaoFan 4 包）、`istoreos/istore`（iStore 4 包）、`redfrog999/openwrt-packages`（`luci-app-device-gateway`），由 `prepare-source.sh` 在编译前注入 `package/extra/`，因此 full 版共 40 项必需插件。另在 `plugins.conf` 中显式启用 `xz-utils`，以满足 `tar` / `luci-app-store` 的 `PACKAGE_TAR_XZ → xz-utils` 依赖条件。
+> MaoFan / 指定网关 / hostupdater 等 6 个包不在 `fxfall/ZWRT` 源码及 feeds 中，已通过 `packages.extra.conf` 接入对应外部仓库并固定提交：`huladabang/luci-theme-maofan`（MaoFan 4 包）、`redfrog999/openwrt-packages`（`luci-app-device-gateway`）、`GxxkX/hostupdater`（`hostupdater`），由 `prepare-source.sh` 在编译前注入 `package/extra/`，因此 full 版共 37 项必需插件。另在 `plugins.conf` 中显式启用 `xz-utils`，以满足 `tar` 的 `PACKAGE_TAR_XZ → xz-utils` 依赖条件。
 >
-> Design 主题改用 `Netdesk/luci-theme-design`（OpenWrt/LuCI 25.12 适配修正版，`PKG_VERSION 7.3-r20270101`，`ref=main` 跟随最新），同样经 `packages.extra.conf` 注入 `package/extra/`。由于上游 `fxfall/ZWRT` 自带 `package/fxfall/luci-theme-design`（7.2-r20261226），`prepare-source.sh` 在注入前会移除该上游目录，避免 `tmp/.packageinfo` 出现重复包名。
+> **iStore 已移除**（2027-01-02）：`luci-app-store` / `luci-lib-taskd` / `luci-lib-xterm` / `taskd` 四个包及其 `istoreos/istore` 外部仓库不再接入，固件不再编译 iStore 应用商店；`luci-compat` / `luci-lua-runtime` 保留，供 hostupdater 等 Lua 插件使用。
+>
+> Design 主题改用 `Netdesk/luci-theme-design`（OpenWrt/LuCI 25.12 适配修正版，版本号规则 `7.<n>-r<生成日期>`，`ref=main` 跟随最新），同样经 `packages.extra.conf` 注入 `package/extra/`。由于上游 `fxfall/ZWRT` 自带 `package/fxfall/luci-theme-design`（7.2-r20261226），`prepare-source.sh` 在注入前会移除该上游目录，避免 `tmp/.packageinfo` 出现重复包名。
 >
 > `apply-config.sh` 显式关闭 `CONFIG_RUBY_ENABLE_YJIT`：aarch64 上该符号默认 `y`，`feeds/packages/lang/ruby` 的 `PKG_BUILD_DEPENDS:=ruby/host RUBY_ENABLE_YJIT:rust/host` 会把 `rust/host` 拉入编译，而 rust 1.96.0 的 `x.py` 下载的 CI LLVM（`rust-dev-1.96.0-x86_64-unknown-linux-gnu.tar.xz`）已失效返回 404，会导致 `package/feeds/packages/rust [host]` 编译失败。YJIT 仅为 Ruby 的 JIT 优化，关闭不影响功能。
 
@@ -75,6 +77,7 @@
 | 应用识别 | `/etc/sqm-npu/oaf.db` | ZOAF v2 外部应用特征库，887 应用 |
 | Mesh 主控（仅 full） | `zmeshd`、`luci-app-zmesh` | Wi-Fi Mesh 主控，LuCI「网络 → Mesh Network」，首次启动默认关闭 |
 | 运维 | `luci-app-lumen` | DDNS / 证书 / 反代 / 端口转发 / 备份一体面板 |
+| hosts 加速 | `hostupdater` | 多 hosts 订阅源管理（GitHub / TMDB / Cloudflare 等），定时抓取并写入 `/etc/hosts`，LuCI「服务 → Host Updater」 |
 | 去广告 | `adguardhome`、`luci-app-adguardhome` | DNS 级广告/追踪拦截，LuCI「服务 → AdGuard Home」，默认 `enabled=0` |
 
 当前配置显式关闭 `-prplmesh`、`-prplmesh-helper`（不编入上游板级默认 prplMesh），Mesh 主控为 `zmeshd`。
