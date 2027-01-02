@@ -24,7 +24,7 @@
 
 > 相对原 `Netdesk/ZWRT-AutoBuild-full`：本文件夹已修正工作流调用脚本的路径（`.github/scripts/*.sh`，改为 `bash` 调用并赋予执行权限），原仓库中 `./scripts/*.sh` 与实际目录不符会导致 Actions 直接失败。
 >
-> MaoFan / 指定网关 / hostupdater 等 6 个包不在 `fxfall/ZWRT` 源码及 feeds 中，已通过 `packages.extra.conf` 接入对应外部仓库并固定提交：`huladabang/luci-theme-maofan`（MaoFan 4 包）、`redfrog999/openwrt-packages`（`luci-app-device-gateway`）、`GxxkX/hostupdater`（`hostupdater`），由 `prepare-source.sh` 在编译前注入 `package/extra/`，因此 full 版共 37 项必需插件。另在 `plugins.conf` 中显式启用 `xz-utils`，以满足 `tar` 的 `PACKAGE_TAR_XZ → xz-utils` 依赖条件。
+> MaoFan / 指定网关 / hostupdater 等 6 个包不在 `fxfall/ZWRT` 源码及 feeds 中，已通过 `packages.extra.conf` 接入对应外部仓库并固定提交：`huladabang/luci-theme-maofan`（MaoFan 4 包）、`redfrog999/openwrt-packages`（`luci-app-device-gateway`）、`GxxkX/hostupdater`（`hostupdater`），由 `prepare-source.sh` 在编译前注入 `package/extra/`。另有两个上游未收录的包以固定版本 Makefile 内置在 `packages/`：`rtp2httpd`、`luci-app-rtp2httpd`（`stackia/rtp2httpd` v3.19.0）。另在 `plugins.conf` 中显式启用 `xz-utils`，以满足 `tar` 的 `PACKAGE_TAR_XZ → xz-utils` 依赖条件。
 >
 > **iStore 已移除**（2027-01-02）：`luci-app-store` / `luci-lib-taskd` / `luci-lib-xterm` / `taskd` 四个包及其 `istoreos/istore` 外部仓库不再接入，固件不再编译 iStore 应用商店；`luci-compat` / `luci-lua-runtime` 保留，供 hostupdater 等 Lua 插件使用。
 >
@@ -51,7 +51,7 @@
 
 ## 固件构成
 
-- **双变体**：**full 全插件版**保留全部插件，含 Mesh 主控 `zmeshd` + `luci-app-zmesh`（LuCI「网络 → Mesh Network」，首次启动默认关闭保护，需时手动启用）；G7615 / G7615V2 的 full 版额外含 `luci-app-zte-fttr`（FTTR 下行与光拓扑管理）。**lite 精简版**不含 IPTV 三件套（`xupnpd` / `luci-app-xupnpd` / `luci-app-udpxy`）、`luci-app-lumen`、`luci-app-zte-fttr`、`zte-fttrd`、`zmeshd`、`luci-app-zmesh`（共 8 项）。
+- **双变体**：**full 全插件版**保留全部插件，含 Mesh 主控 `zmeshd` + `luci-app-zmesh`（LuCI「网络 → Mesh Network」，首次启动默认关闭保护，需时手动启用）；G7615 / G7615V2 的 full 版额外含 `luci-app-zte-fttr`（FTTR 下行与光拓扑管理）。**lite 精简版**不含 IPTV 相关（`xupnpd` / `luci-app-xupnpd` / `luci-app-udpxy` / `rtp2httpd` / `luci-app-rtp2httpd`）、`luci-app-lumen`、`luci-app-zte-fttr`、`zte-fttrd`、`zmeshd`、`luci-app-zmesh`（共 10 项）。
 - **代理**：仅 OpenClash（LuCI「服务 → OpenClash」），内置 Mihomo(Meta) arm64 预编译内核 `/etc/openclash/core/clash_meta`，刷机后离线可直接启动。
 - **主题**：Lusion 玻璃拟态主题为默认主题，保留系统默认 bootstrap 兜底。
 - **SQM 应用识别**：`/etc/sqm-npu/oaf.db` 为 ZOAF v2 外部应用特征库（M-OS 26.12.08，887 应用 / 1466 条域名规则 / 16 分类，由上游 `compile-oaf-db.py` 编译），随固件内置，刷机即启用七层应用识别与 Q0–Q7 队列划分；可在 LuCI「网络 → ZTE SQM → 规则中心」替换或补充 `custom_oaf.cfg`。
@@ -78,6 +78,8 @@
 | Mesh 主控（仅 full） | `zmeshd`、`luci-app-zmesh` | Wi-Fi Mesh 主控，LuCI「网络 → Mesh Network」，首次启动默认关闭 |
 | 运维 | `luci-app-lumen` | DDNS / 证书 / 反代 / 端口转发 / 备份一体面板 |
 | hosts 加速 | `hostupdater` | 多 hosts 订阅源管理（GitHub / TMDB / Cloudflare 等），定时抓取并写入 `/etc/hosts`，LuCI「服务 → Host Updater」 |
+| IPTV 直播（仅 full） | `rtp2httpd`、`luci-app-rtp2httpd` | 组播 RTP/RTSP 转单播 HTTP，国内 IPTV 专用；服务端默认 `disabled=1`，LuCI「服务 → rtp2httpd」 |
+| NPU 审计 | `zte-audit`、`luci-app-zte-audit` | 零轮询 NPU 协同七层行为审计（DNS / HTTP / TLS SNI / QUIC），依赖 `kmod-zte-fnoffload`，LuCI「网络 → ZTE Audit」 |
 | 去广告 | `adguardhome`、`luci-app-adguardhome` | DNS 级广告/追踪拦截，LuCI「服务 → AdGuard Home」，默认 `enabled=0` |
 
 当前配置显式关闭 `-prplmesh`、`-prplmesh-helper`（不编入上游板级默认 prplMesh），Mesh 主控为 `zmeshd`。
