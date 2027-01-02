@@ -258,6 +258,9 @@ jobs:
       - name: 按机型合并资产并发布
         env:
           GH_TOKEN: ${{ github.token }}
+          # 本任务不 checkout 源码，工作目录里没有 .git，gh 无法自行推断仓库，
+          # 不设 GH_REPO 会直接报 "failed to run git: fatal: not a git repository"。
+          GH_REPO: ${{ github.repository }}
           STAMP: ${{ needs.matrix.outputs.stamp }}
           DEVICES: ${{ needs.matrix.outputs.devices }}
         run: |
