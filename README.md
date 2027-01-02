@@ -45,13 +45,15 @@
 | ZTE ZXHN F7005TV3（电信 10G-EPON 光猫） | ZX279133 | `zte_f7005tv3-261230-1650` | 25 / 19 |
 | ZTE ZXHN F7005MV3（移动，HW V3.0，vid=5，🟢 上游已验证） | ZX279133 | 待编译 | 40 / 34 |
 
+> 上表为各 Release 当时的实际数量。2027-01-02 移除 `xupnpd`、`luci-app-xupnpd`、`luci-app-udpxy` 后，full 版清单比上一版少 3 项（lite 版不变，这三项原本只在 full 版）；同期还新增了 `luci-theme-maofan` 系列、`luci-app-device-gateway`、`hostupdater`、`rtp2httpd` / `luci-app-rtp2httpd`、`zte-audit` / `luci-app-zte-audit` 等，下一次编译的最终数量以 Release 附带的 `packages-<机型>-<变体>.txt` 为准。
+
 每机型的 10 个资产为：`*-squashfs-sysupgrade-full.bin`、`*-initramfs-full.itb`、`*-squashfs-sysupgrade-lite.bin`、`*-initramfs-lite.itb`、`SHA256SUMS-full.txt`、`SHA256SUMS-lite.txt`、`packages-<机型>-full.txt`、`packages-<机型>-lite.txt`、`build-info-<机型>-full.txt`、`build-info-<机型>-lite.txt`。
 
 固件源码基准：F7005TV3/G7615/G7615V2 为 `fxfall/ZWRT` `780d98e20c50f27b3e0e79171797d2314e2309d0`，F7005MV3 为 `c30d78536dc16669bb247e85bb5248e023d63c21`；SQM 应用规则库 SHA256 `17acf74a571f871799a23eaef022290bc9837e4aac4304ddc21806e166b7314d`。
 
 ## 固件构成
 
-- **双变体**：**full 全插件版**保留全部插件，含 Mesh 主控 `zmeshd` + `luci-app-zmesh`（LuCI「网络 → Mesh Network」，首次启动默认关闭保护，需时手动启用）；G7615 / G7615V2 的 full 版额外含 `luci-app-zte-fttr`（FTTR 下行与光拓扑管理）。**lite 精简版**不含 IPTV 相关（`xupnpd` / `luci-app-xupnpd` / `luci-app-udpxy` / `rtp2httpd` / `luci-app-rtp2httpd`）、`luci-app-lumen`、`luci-app-zte-fttr`、`zte-fttrd`、`zmeshd`、`luci-app-zmesh`（共 10 项）。
+- **双变体**：**full 全插件版**保留全部插件，含 Mesh 主控 `zmeshd` + `luci-app-zmesh`（LuCI「网络 → Mesh Network」，首次启动默认关闭保护，需时手动启用）；G7615 / G7615V2 的 full 版额外含 `luci-app-zte-fttr`（FTTR 下行与光拓扑管理）。**lite 精简版**不含直播链路（`rtp2httpd` / `luci-app-rtp2httpd`）、`luci-app-lumen`、`luci-app-zte-fttr`、`zte-fttrd`、`zmeshd`、`luci-app-zmesh`（共 7 项）。`xupnpd` / `luci-app-xupnpd` / `luci-app-udpxy` 已于 2027-01-02 从固件移除，full 与 lite 均不再编入。
 - **代理**：仅 OpenClash（LuCI「服务 → OpenClash」），内置 Mihomo(Meta) arm64 预编译内核 `/etc/openclash/core/clash_meta`，刷机后离线可直接启动。
 - **主题**：Lusion 玻璃拟态主题为默认主题，保留系统默认 bootstrap 兜底。
 - **SQM 应用识别**：`/etc/sqm-npu/oaf.db` 为 ZOAF v2 外部应用特征库（M-OS 26.12.08，887 应用 / 1466 条域名规则 / 16 分类，由上游 `compile-oaf-db.py` 编译），随固件内置，刷机即启用七层应用识别与 Q0–Q7 队列划分；可在 LuCI「网络 → ZTE SQM → 规则中心」替换或补充 `custom_oaf.cfg`。
@@ -71,7 +73,7 @@
 | 家庭网络 | `luci-app-arpbind` | IP/MAC 绑定防蹭网（网络 → IP/MAC 绑定） |
 | 系统运维 | `luci-app-autoreboot`、`luci-app-filemanager` | 定时重启；网页上传/下载文件 |
 | 代理 | `luci-app-openclash`、`/etc/openclash/core/clash_meta` | OpenClash 代理与内置 Mihomo(Meta) 内核 |
-| IPTV/媒体 | `xupnpd`、`luci-app-xupnpd`、`luci-app-udpxy`、`luci-app-zte-iptv` | DLNA/UPnP 媒体服务、组播转单播与 IPTV 管理 |
+| IPTV | `luci-app-zte-iptv` | IPTV 组播/桥接管理（XUPnP 与 udpxy 已移除） |
 | ZTE 功能 | `luci-app-zte-pon`、`luci-app-zte-sqm`、`luci-app-zte-oc`、`luci-app-fwupdate` | PON 光链路、NPU 硬件 SQM、频率调节、在线升级 |
 | ZTE 功能（G7615 / G7615V2 full 专属） | `luci-app-zte-fttr`（依赖 `zte-fttrd`） | FTTR 下行与光拓扑管理 |
 | 应用识别 | `/etc/sqm-npu/oaf.db` | ZOAF v2 外部应用特征库，887 应用 |
