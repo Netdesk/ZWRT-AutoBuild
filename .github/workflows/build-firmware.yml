@@ -4,7 +4,8 @@
 # 不配置 schedule 定时触发。
 #
 # 每个变体产出 5 个资产（2 个固件镜像 + SHA256SUMS + packages + build-info）；
-# 勾选 publish_release 后，每个机型合并 full + lite 为一个 Release，共 10 个资产。
+# 勾选 publish_release 后，每个机型把**本次实际构建的变体**合并为一个 Release：
+# full + lite 时 10 个资产，只构建单一变体时 5 个（校验按实际变体数推导，不再写死 10）。
 
 name: Build ZWRT Firmware (F7005TV3 / F7005MV3)
 
@@ -32,7 +33,7 @@ on:
           - full
           - lite
       publish_release:
-        description: '构建成功后发布 Release（每机型 full+lite 共 10 个资产）'
+        description: '构建成功后发布 Release（每变体 5 个资产，full+lite 时共 10 个）'
         required: false
         type: boolean
         default: false
@@ -254,7 +255,7 @@ jobs:
           path: ${{ runner.temp }}/all-artifacts
           pattern: zwrt-*
 
-      - name: 按机型合并 10 个资产并发布
+      - name: 按机型合并资产并发布
         env:
           GH_TOKEN: ${{ github.token }}
           STAMP: ${{ needs.matrix.outputs.stamp }}
@@ -264,10 +265,18 @@ jobs:
             tag="${device}-${STAMP}"
             out="$RUNNER_TEMP/release-${device}"
             mkdir -p "$out"
+            # 期望资产数按本次实际构建的变体数推导（每个变体固定 5 个文件），
+            # 避免只构建 full 或 lite 时被写死的 10 误判为失败。
+            variants="$(find "$RUNNER_TEMP/all-artifacts" -maxdepth 1 -mindepth 1 -type d -name "zwrt-${device}-*" | wc -l)"
+            if [ "$variants" -eq 0 ]; then
+              echo "::error::${device} 没有下载到任何产物（artifact 名称应为 zwrt-${device}-<变体>）"
+              exit 1
+            fi
+            expected=$(( variants * 5 ))
             cp "$RUNNER_TEMP/all-artifacts/zwrt-${device}-"*/* "$out/"
             count="$(find "$out" -maxdepth 1 -type f | wc -l)"
-            if [ "$count" -ne 10 ]; then
-              echo "::error::${device} 预期 10 个资产，实际 ${count} 个（需同时构建 full 与 lite）"
+            if [ "$count" -ne "$expected" ]; then
+              echo "::error::${device} 预期 ${expected} 个资产（${variants} 个变体 × 5），实际 ${count} 个"
               exit 1
             fi
             if gh release view "$tag" >/dev/null 2>&1; then
